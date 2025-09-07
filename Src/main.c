@@ -31,6 +31,7 @@
 #define FLASH_CR_SNB_POS	(3)
 #define FLASH_CR_STRT		(1 << 16)
 #define FLASH_CR_PG			(1 << 0)
+#define FLASH_CR_PSIZE		(1 << 8)
 
 typedef struct
 {
@@ -45,6 +46,8 @@ typedef struct
 #define FLASH		((FLASH_RegDef_t*)FLASH_BASEADDR)
 
 void Flash_Unlock(void) {
+	while(FLASH->SR & FLASH_SR_BSY);
+
 	if(FLASH->CR & FLASH_CR_LOCK) {
 		FLASH->KEYR = 0x45670123;
 		FLASH->KEYR = 0xCDEF89AB;
@@ -56,27 +59,29 @@ void Flash_Lock(void) {
 }
 
 void Flash_EreaseSector(uint8_t sector) {
-	while(FLASH->SR & FLASH_SR_BSY) {
-
-	}
+	while(FLASH->SR & FLASH_SR_BSY);
 
 //	Clear the Sector Number (SNB)
 	FLASH->CR &= ~FLASH_CR_SNB;
-	FLASH->CR |= FLASH_CR_SER | (sector << FLASH_CR_SNB_POS);
+//	Set the SER bit and select the sector
+	FLASH->CR |= (FLASH_CR_SER | (sector << FLASH_CR_SNB_POS));
 	FLASH->CR |= FLASH_CR_STRT;
 
-	while(FLASH->SR & FLASH_SR_BSY) {
+	while(FLASH->SR & FLASH_SR_BSY);
 
-	}
 	FLASH->CR &= ~FLASH_CR_SER;
 }
 
 void Flash_WriteWord(uint32_t address, uint32_t data) {
-	while(FLASH->SR & FLASH_SR_BSY) {
+	while(FLASH->SR & FLASH_SR_BSY);
 
-	}
+	FLASH->CR &= ~FLASH_CR_PSIZE;
+	FLASH->CR |= (2 << 8);
+
 	FLASH->CR |= FLASH_CR_PG;
+
     *(volatile uint32_t*)address = data;
+
     while (FLASH->SR & FLASH_SR_BSY);
 
     FLASH->CR &= ~FLASH_CR_PG;
